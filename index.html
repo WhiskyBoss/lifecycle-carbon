@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>產品生命週期碳足跡｜Lifecycle Carbon</title>
+<style>
+:root{--bg:#0f1a14;--card:#18261d;--card2:#1e2f24;--ink:#eaf3ec;--mut:#9db8a6;--acc:#5fd08a;--acc2:#f2c14e;--line:#2c4433;--bad:#f08a6b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.55rem;margin:.2em 0 .1em}.sub{color:var(--mut);margin:.2em 0 14px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+label{font-size:.9rem;color:var(--mut);display:block;margin:10px 0 4px}
+select,input[type=range]{width:100%}select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:1rem}
+input[type=range]{accent-color:var(--acc);height:32px}
+.val{color:var(--acc);font-weight:700}
+.big{font-size:1.9rem;font-weight:800}.unit{font-size:.9rem;color:var(--mut);font-weight:400}
+.bar{display:flex;height:26px;border-radius:7px;overflow:hidden;background:#0a120d;margin:10px 0 6px}
+.bar div{min-width:0;transition:width .25s}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.chip{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.82rem;margin:2px 3px 2px 0}
+.note{font-size:.85rem;color:var(--mut)}.warn{color:var(--acc2)}
+button{background:var(--acc);color:#08130c;border:0;border-radius:9px;padding:10px 16px;font-weight:700;font-size:.95rem;cursor:pointer}
+button.ghost{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+footer{color:var(--mut);font-size:.83rem;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
+h2{font-size:1.12rem;margin:.2em 0 .5em}h3{margin:.2em 0}
+.diff{font-size:1.05rem;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🌍 產品生命週期碳足跡</h1>
+<p class="sub">從原料、製造、運輸、使用到廢棄，估計一件產品一生的溫室氣體排放（kg CO₂e）。所有數字皆為<b>估計</b>，取自典型生命週期評估（LCA）的量級，不是任何品牌的官方數據。</p>
+
+<div class="card">
+<h2>快速比較情境</h2>
+<div class="presets" id="presets"></div>
+</div>
+
+<div class="grid">
+<div class="card">
+<h2>選擇產品（估計值）</h2>
+<label for="selA">產品 A</label><select id="selA"></select>
+<label for="selB">產品 B（比較對象）</label><select id="selB"></select>
+<label for="mode">運輸方式（估計排放係數）</label><select id="mode"></select>
+<label for="disposal">廢棄處理方式</label>
+<select id="disposal">
+<option value="landfill">掩埋／一般處理</option>
+<option value="recycle" selected>回收（金屬等有回收抵減）</option>
+<option value="reuse">再使用／轉贈延壽</option>
+</select>
+</div>
+<div class="card">
+<h2>調整假設</h2>
+<label for="distance">運輸距離：<span class="val" id="distanceVal"></span></label>
+<input type="range" id="distance" min="0" max="20000" step="100" value="8000">
+<label for="renewable">電力來源再生能源比例：<span class="val" id="renewableVal"></span></label>
+<input type="range" id="renewable" min="0" max="100" step="5" value="30">
+<label for="lifetime">使用壽命（相對典型壽命）：<span class="val" id="lifetimeVal"></span></label>
+<input type="range" id="lifetime" min="0.5" max="2.5" step="0.1" value="1">
+<label for="intensity">使用強度（用電／油耗倍率）：<span class="val" id="intensityVal"></span></label>
+<input type="range" id="intensity" min="0.3" max="2" step="0.1" value="1">
+<p class="note" id="gridNote"></p>
+</div>
+</div>
+
+<div class="grid" id="panels"></div>
+
+<div class="card">
+<h2>階段明細比較（估計，kg CO₂e）</h2>
+<div id="tableWrap"></div>
+<p class="diff" id="diffLine"></p>
+<p class="note" id="insight"></p>
+<p class="note" id="breakeven"></p>
+</div>
+
+<div class="card">
+<h2>怎麼讀這些數字？</h2>
+<p class="note">・<b>原料</b>：開採、種植、材料生產（例如鋰電池、棉花、鋁）。<b>製造</b>：工廠組裝，含製造用電（隨電力碳強度改變）。<b>運輸</b>＝重量（公噸）× 距離（km）× 方式係數（估計：海運 0.015、鐵路 0.03、貨車 0.10、空運 0.60 kg CO₂e／公噸公里）。<b>使用</b>：壽命內用電（隨電力碳強度改變）＋直接燃料（如汽油）。<b>廢棄</b>：處理排放，回收金屬可帶來負值「回收抵減」（避免重新開採）。</p>
+<p class="note">・電力碳強度估計：再生能源 0% 時約 700 g CO₂e/kWh、100% 時約 20 g CO₂e/kWh，線性內插。實際電網因國家、年份、時段而異。</p>
+<p class="note">・不確定性：同一產品不同品牌、製程、產地，實際足跡可相差數倍。本站顯示 ±30% 估計區間僅供感受量級，<span class="warn">真實產品足跡差異可能更大</span>。來源說明：各產品參數為典型生命週期評估量級的教學估計，非特定產品的環境產品宣告（EPD）。</p>
+</div>
+
+<footer>
+<p><b>免責聲明</b>：本站為教育用途的估計工具，所有碳足跡數值皆為粗略估計（典型生命週期評估量級），不代表任何特定品牌或產品的官方數據，也不構成購買、投資或碳抵換建議。真實足跡會因原料來源、製程、能源結構、使用習慣與廢棄方式而大幅不同；如需正式數據，請查閱產品的環境產品宣告（EPD）或專業 LCA 報告。</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- model ---------- */
+var STAGES=[
+ {id:"raw",name:"原料",color:"#8a6d3b"},
+ {id:"manufacturing",name:"製造",color:"#4e79a7"},
+ {id:"transport",name:"運輸",color:"#f2c14e"},
+ {id:"use",name:"使用",color:"#5fd08a"},
+ {id:"disposal",name:"廢棄",color:"#b07aa1"}
+];
+var MODES={
+ sea:{name:"海運（貨櫃船）",factor:0.015},
+ rail:{name:"鐵路",factor:0.03},
+ truck:{name:"貨車（公路）",factor:0.10},
+ air:{name:"空運",factor:0.60}
+};
+/* Typical-LCA-magnitude teaching estimates, NOT brand EPD data.
+   raw / mfgNonElectric / disposalBase: kg CO2e. mfgKwh, useKwhPerYear: kWh.
+   useDirectKgPerYear: non-electric use emissions (e.g. petrol). massKg, lifeYears typical. */
+var PRODUCTS=[
+ {id:"smartphone",name:"智慧型手機",icon:"📱",massKg:0.2,lifeYears:3,raw:25,mfgNonElectric:15,mfgKwh:60,useKwhPerYear:5,useDirectKgPerYear:0,disposalBase:2,recycleCredit:6,note:"晶片與螢幕製造是主要來源，使用階段相對小。"},
+ {id:"laptop",name:"筆記型電腦",icon:"💻",massKg:2.2,lifeYears:5,raw:90,mfgNonElectric:40,mfgKwh:150,useKwhPerYear:60,useDirectKgPerYear:0,disposalBase:5,recycleCredit:25,note:"製造與多年用電約各占一半（視電網而定）。"},
+ {id:"tshirt",name:"棉質 T 恤",icon:"👕",massKg:0.25,lifeYears:3,raw:4.5,mfgNonElectric:1.5,mfgKwh:3,useKwhPerYear:5,useDirectKgPerYear:0,disposalBase:0.5,recycleCredit:0.4,note:"棉花種植與洗滌烘乾是關鍵；冷水洗、自然晾乾可大幅降低使用排放。"},
+ {id:"jeans",name:"牛仔褲",icon:"👖",massKg:0.8,lifeYears:4,raw:12,mfgNonElectric:4,mfgKwh:10,useKwhPerYear:6,useDirectKgPerYear:0,disposalBase:0.8,recycleCredit:0.6,note:"棉花與染整水洗製程占大宗。"},
+ {id:"sneakers",name:"運動鞋",icon:"👟",massKg:0.8,lifeYears:2,raw:8,mfgNonElectric:4,mfgKwh:6,useKwhPerYear:0.5,useDirectKgPerYear:0,disposalBase:0.6,recycleCredit:0.3,note:"多種合成材料黏合，回收困難。"},
+ {id:"bicycle",name:"自行車",icon:"🚲",massKg:15,lifeYears:10,raw:60,mfgNonElectric:25,mfgKwh:40,useKwhPerYear:0,useDirectKgPerYear:0,disposalBase:2,recycleCredit:20,note:"幾乎全部排放來自製造；騎得越久、取代越多車程越划算。"},
+ {id:"fridge",name:"冰箱",icon:"🧊",massKg:70,lifeYears:12,raw:180,mfgNonElectric:80,mfgKwh:300,useKwhPerYear:350,useDirectKgPerYear:0,disposalBase:20,recycleCredit:60,note:"24 小時運轉，使用階段通常占絕大部分。"},
+ {id:"petrol-car",name:"汽油車",icon:"🚗",massKg:1400,lifeYears:12,raw:2500,mfgNonElectric:1500,mfgKwh:4000,useKwhPerYear:0,useDirectKgPerYear:2300,disposalBase:300,recycleCredit:800,note:"使用階段（燃油，估計每年約行駛 15,000 km）占絕大部分。"},
+ {id:"ev",name:"電動車",icon:"🔋",massKg:1800,lifeYears:12,raw:4500,mfgNonElectric:1800,mfgKwh:6000,useKwhPerYear:2700,useDirectKgPerYear:0,disposalBase:400,recycleCredit:1200,note:"電池原料與製造前期排放高，但使用排放隨電網變乾淨而下降（估計每年約行駛 15,000 km）。"}
+];
+function productById(id){for(var i=0;i<PRODUCTS.length;i++)if(PRODUCTS[i].id===id)return PRODUCTS[i];return null;}
+function gridIntensity(renewablePct){ /* g CO2e/kWh, estimate */
+ var r=Math.max(0,Math.min(100,renewablePct))/100;
+ return 700*(1-r)+20*r;
+}
+function transportKg(massKg,distanceKm,mode){
+ var m=MODES[mode]||MODES.truck;
+ return (massKg/1000)*Math.max(0,distanceKm)*m.factor;
+}
+function disposalKg(p,route){
+ if(route==="recycle")return p.disposalBase-p.recycleCredit;
+ if(route==="reuse")return p.disposalBase*0.3-p.recycleCredit*0.5;
+ return p.disposalBase; /* landfill */
+}
+var DEFAULTS={distanceKm:8000,mode:"truck",renewablePct:30,lifetimeScale:1,useIntensity:1,disposal:"recycle"};
+function compute(id,opts){
+ var p=typeof id==="string"?productById(id):id;
+ if(!p)throw new Error("unknown product: "+id);
+ opts=Object.assign({},DEFAULTS,opts||{});
+ var grid=gridIntensity(opts.renewablePct)/1000; /* kg/kWh */
+ var life=p.lifeYears*opts.lifetimeScale;
+ var stages={
+  raw:p.raw,
+  manufacturing:p.mfgNonElectric+p.mfgKwh*grid,
+  transport:transportKg(p.massKg,opts.distanceKm,opts.mode),
+  use:life*opts.useIntensity*(p.useKwhPerYear*grid+p.useDirectKgPerYear),
+  disposal:disposalKg(p,opts.disposal)
+ };
+ var total=0;for(var k in stages)total+=stages[k];
+ var upfront=stages.raw+stages.manufacturing+stages.transport;
+ var perYearUse=life>0?stages.use/life:0;
+ return {product:p,stages:stages,total:total,lifeYears:life,perYear:life>0?total/life:total,
+  upfront:upfront,perYearUse:perYearUse,gridGPerKwh:gridIntensity(opts.renewablePct),
+  low:total*0.7,high:total*1.3,opts:opts};
+}
+function dominantStage(result){
+ var best=null,bv=-Infinity;
+ STAGES.forEach(function(s){if(result.stages[s.id]>bv){bv=result.stages[s.id];best=s;}});
+ return {stage:best,value:bv,share:result.total>0?bv/result.total:0};
+}
+function compare(aId,bId,opts){
+ var a=compute(aId,opts),b=compute(bId,opts);
+ return {a:a,b:b,diffKg:a.total-b.total,
+  diffPct:b.total!==0?(a.total-b.total)/Math.abs(b.total)*100:0,
+  lower:a.total<b.total?a:(b.total<a.total?b:null)};
+}
+/* Years until b's cumulative footprint catches a's (upfront + per-year use).
+   Returns null if it never catches up within a sane horizon. */
+function breakEvenYears(aId,bId,opts){
+ var a=compute(aId,opts),b=compute(bId,opts);
+ var dUp=b.upfront-a.upfront, dUse=a.perYearUse-b.perYearUse;
+ if(dUp<=0)return 0;            /* b already ahead at purchase */
+ if(dUse<=0)return null;        /* b never catches up */
+ var y=dUp/dUse;
+ return y>200?null:y;
+}
+function equivalents(totalKg){
+ return {treeYears:totalKg/21, /* ~21 kg CO2/tree/year, rough estimate */
+  drivingKm:totalKg/0.17,       /* ~0.17 kg CO2/km petrol car, estimate */
+  phoneCharges:totalKg/0.005};  /* ~5 g per charge, estimate */
+}
+function formatKg(v){
+ if(Math.abs(v)>=1000)return (v/1000).toFixed(2)+" 公噸";
+ if(Math.abs(v)>=100)return v.toFixed(0)+" kg";
+ if(Math.abs(v)>=10)return v.toFixed(1)+" kg";
+ return v.toFixed(2)+" kg";
+}
+
+/* ---------- UI ---------- */
+var state={a:"ev",b:"petrol-car"};
+var $=function(id){return document.getElementById(id);};
+function fillSelect(el,items,val){
+ el.innerHTML=items.map(function(p){return '<option value="'+p.id+'">'+p.icon+" "+p.name+"</option>";}).join("");
+ el.value=val;
+}
+function currentOpts(){
+ return {distanceKm:+$("distance").value,mode:$("mode").value,renewablePct:+$("renewable").value,
+  lifetimeScale:+$("lifetime").value,useIntensity:+$("intensity").value,disposal:$("disposal").value};
+}
+function panelHTML(r,label){
+ var posTotal=0;STAGES.forEach(function(s){posTotal+=Math.max(0,r.stages[s.id]);});
+ var bar=STAGES.map(function(s){
+  var w=posTotal>0?Math.max(0,r.stages[s.id])/posTotal*100:0;
+  return '<div style="background:'+s.color+';width:'+w+'%" title="'+s.name+'"></div>';}).join("");
+ var legend=STAGES.map(function(s){
+  return '<span><span class="dot" style="background:'+s.color+'"></span>'+s.name+" 估計 "+formatKg(r.stages[s.id])+"</span>";}).join("");
+ var eq=equivalents(r.total),dom=dominantStage(r);
+ return '<div class="card"><h3>'+label+"："+r.product.icon+" "+r.product.name+'</h3>'
+  +'<div class="big">'+formatKg(r.total)+' <span class="unit">CO₂e（估計，壽命 '+r.lifeYears.toFixed(1)+' 年）</span></div>'
+  +'<div class="note">估計區間 ±30%：'+formatKg(r.low)+" ～ "+formatKg(r.high)+"；每年約 "+formatKg(r.perYear)+" CO₂e</div>"
+  +'<div class="bar">'+bar+'</div><div class="legend">'+legend+'</div>'
+  +'<p class="note">最大來源：<b>'+dom.stage.name+"</b>（約占 "+Math.round(dom.share*100)+"%）。"+r.product.note+"</p>"
+  +'<span class="chip">≈ '+eq.treeYears.toFixed(1)+" 棵樹一年的吸收量（估計）</span>"
+  +'<span class="chip">≈ 開汽油車 '+Math.round(eq.drivingKm).toLocaleString()+" km（估計）</span>"
+  +"</div>";
+}
+function render(){
+ state.a=$("selA").value;state.b=$("selB").value;
+ var opts=currentOpts();
+ $("distanceVal").textContent=opts.distanceKm.toLocaleString()+" km";
+ $("renewableVal").textContent=opts.renewablePct+"%";
+ $("lifetimeVal").textContent="×"+opts.lifetimeScale.toFixed(1);
+ $("intensityVal").textContent="×"+opts.useIntensity.toFixed(1);
+ $("gridNote").textContent="目前假設電力碳強度估計約 "+Math.round(gridIntensity(opts.renewablePct))+" g CO₂e/kWh（再生能源 "+opts.renewablePct+"%）。";
+ var c=compare(state.a,state.b,opts);
+ $("panels").innerHTML=panelHTML(c.a,"產品 A")+panelHTML(c.b,"產品 B");
+ var rows=STAGES.map(function(s){
+  return "<tr><td><span class='dot' style='background:"+s.color+"'></span>"+s.name+"</td><td>"+formatKg(c.a.stages[s.id])+"</td><td>"+formatKg(c.b.stages[s.id])+"</td></tr>";}).join("");
+ rows+="<tr><td><b>總計（估計）</b></td><td><b>"+formatKg(c.a.total)+"</b></td><td><b>"+formatKg(c.b.total)+"</b></td></tr>";
+ rows+="<tr><td>每年平均（估計）</td><td>"+formatKg(c.a.perYear)+"</td><td>"+formatKg(c.b.perYear)+"</td></tr>";
+ $("tableWrap").innerHTML="<table><tr><th>階段</th><th>A："+c.a.product.name+"</th><th>B："+c.b.product.name+"</th></tr>"+rows+"</table>";
+ if(c.lower){
+  var other=c.lower===c.a?c.b:c.a;
+  $("diffLine").textContent="在此假設下，"+c.lower.product.name+" 的估計總足跡較低，少約 "+formatKg(Math.abs(c.diffKg))+" CO₂e（約 "+Math.abs(c.diffPct).toFixed(0)+"%）。";
+ }else $("diffLine").textContent="兩者估計總足跡相同。";
+ var da=dominantStage(c.a),db=dominantStage(c.b);
+ $("insight").textContent="洞察："+c.a.product.name+" 主要來自「"+da.stage.name+"」，"+c.b.product.name+" 主要來自「"+db.stage.name+"」。拉長壽命通常降低每年平均足跡，但使用排放高的產品，總量仍會隨壽命增加；電力越乾淨，用電型產品（製造與使用）下降越明顯。";
+ var be=breakEvenYears(state.b,state.a,opts); /* years for A to catch B */
+ $("breakeven").textContent=be===null
+  ?"回本點：以目前假設，"+c.a.product.name+" 的累計足跡不會追上 "+c.b.product.name+"（前期或每年排放皆未占優）。"
+  :be===0?"回本點："+c.a.product.name+" 在購買當下前期足跡就已不高於 "+c.b.product.name+"。"
+  :"回本點估計："+c.a.product.name+" 前期排放較高，但每年使用排放較低，約 "+be.toFixed(1)+" 年後累計足跡追上 "+c.b.product.name+"（未計廢棄階段）。";
+}
+var PRESETS=[
+ {name:"電動車 vs 汽油車",a:"ev",b:"petrol-car"},
+ {name:"手機 vs 筆電",a:"smartphone",b:"laptop"},
+ {name:"T 恤 vs 牛仔褲",a:"tshirt",b:"jeans"},
+ {name:"自行車 vs 汽油車",a:"bicycle",b:"petrol-car"},
+ {name:"冰箱 vs 筆電",a:"fridge",b:"laptop"}
+];
+function init(){
+ fillSelect($("selA"),PRODUCTS,state.a);
+ fillSelect($("selB"),PRODUCTS,state.b);
+ $("mode").innerHTML=Object.keys(MODES).map(function(k){
+  return '<option value="'+k+'">'+MODES[k].name+"（估計 "+MODES[k].factor+" kg/公噸公里）</option>";}).join("");
+ $("mode").value="truck";
+ $("presets").innerHTML=PRESETS.map(function(p,i){return '<button class="ghost" data-preset="'+i+'">'+p.name+"</button>";}).join("");
+ Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"),function(btn){
+  btn.addEventListener("click",function(){
+   var p=PRESETS[+btn.getAttribute("data-preset")];
+   $("selA").value=p.a;$("selB").value=p.b;render();});});
+ ["selA","selB","mode","disposal","distance","renewable","lifetime","intensity"].forEach(function(id){
+  $(id).addEventListener("input",render);$(id).addEventListener("change",render);});
+ render();
+}
+init();
+window.__app={PRODUCTS:PRODUCTS,STAGES:STAGES,MODES:MODES,DEFAULTS:DEFAULTS,PRESETS:PRESETS,
+ productById:productById,gridIntensity:gridIntensity,transportKg:transportKg,disposalKg:disposalKg,
+ compute:compute,compare:compare,breakEvenYears:breakEvenYears,dominantStage:dominantStage,
+ equivalents:equivalents,formatKg:formatKg,currentOpts:currentOpts,state:state,render:render};
+</script>
+</body>
+</html>
